@@ -20909,3 +20909,29 @@ html body .hrim-app-shell .hrim-supervision-choice-yes::after{
   font-size:10px!important;
   line-height:10px!important;
 }
+
+
+/* Sectionwise Checklists: give the checkpoint the remaining desktop width. */
+@media (min-width:761px){
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table{
+    width:100%!important;
+    table-layout:fixed!important;
+  }
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > thead > tr > th:nth-child(1),
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > tbody > tr.hrim-section-checkpoint-row > td:nth-child(1){
+    width:auto!important;min-width:0!important;max-width:none!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;text-align:left!important;
+  }
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > thead > tr > th:nth-child(2),
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > tbody > tr.hrim-section-checkpoint-row > td:nth-child(2){
+    width:200px!important;min-width:0!important;max-width:none!important;
+  }
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > thead > tr > th:nth-child(3),
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > tbody > tr.hrim-section-checkpoint-row > td:nth-child(3){
+    width:100px!important;min-width:0!important;max-width:100px!important;text-align:center!important;
+  }
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > thead > tr > th:nth-child(4),
+  html body .hrim-app-shell .hrim-content .hrim-sectionwise-panel .hrim-table-wrap > table.hrim-sectionwise-table > tbody > tr.hrim-section-checkpoint-row > td:nth-child(4){
+    width:112px!important;min-width:112px!important;max-width:112px!important;
+  }
+}
