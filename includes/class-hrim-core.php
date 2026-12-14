@@ -53,6 +53,33 @@ class HRIM_Core {
         wp_enqueue_style('hrim-front',HRIM_URL.'assets/css/front.css',['hrim-montserrat'],HRIM_VERSION);
         $accent = sanitize_hex_color(get_option('hrim_accent','#2563eb')) ?: '#2563eb';
         wp_add_inline_style('hrim-front', ':root{--hrim-accent:'.$accent.';}');
+        wp_add_inline_style('hrim-front', <<<'CSS'
+
+/* Keep complete words intact throughout application tables. */
+#hrimMainContent table.hrim-table th,
+#hrimMainContent table.hrim-table td,
+#hrimMainContent table.hrim-table th :where(span,strong,small,a,div,p),
+#hrimMainContent table.hrim-table td :where(span,strong,small,a,div,p){
+  word-break:normal!important;overflow-wrap:normal!important;word-wrap:normal!important;hyphens:none!important;
+}
+@media(min-width:761px){
+  #hrimMainContent table.hrim-supervision-table.hrim-supervision-sized{width:100%!important;min-width:1000px!important;max-width:none!important;table-layout:fixed!important;}
+  #hrimMainContent table.hrim-supervision-sized > thead > tr > th,
+  #hrimMainContent table.hrim-supervision-sized > tbody > tr.hrim-supervision-main-row > td{width:auto!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;}
+  #hrimMainContent table.hrim-supervision-sized > thead > tr > th{padding-left:8px!important;padding-right:8px!important;}
+  #hrimMainContent table.hrim-supervision-sized > thead > tr > th.hrim-sortable{padding-right:18px!important;}
+  #hrimMainContent table.hrim-supervision-sized > tbody > tr.hrim-supervision-main-row > td:nth-child(5){white-space:nowrap!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-8{width:8%!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-7{width:7%!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-14{width:14%!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-24{width:24%!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-10{width:10%!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-13{width:13%!important;}
+  #hrimMainContent table.hrim-supervision-sized col.hrim-supervision-width-6{width:6%!important;}
+}
+
+CSS
+        );
         wp_enqueue_script('hrim-front',HRIM_URL.'assets/js/front.js',['jquery'],HRIM_VERSION,false);
         wp_add_inline_script('hrim-front', <<<'JS'
 
@@ -628,7 +655,7 @@ JS;
           <div class="hrim-sidebar-user"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span><div><strong><?php echo esc_html($u->display_name); ?></strong><a href="<?php echo esc_url(wp_logout_url($this->page_url('hotel-inspection-login'))); ?>">Log out</a></div></div>
           </aside>
           <?php $property_logo_id=absint(get_option('hrim_property_logo_id',0)); $property_logo_url=$property_logo_id?wp_get_attachment_image_url($property_logo_id,'medium'):''; ?>
-          <main class="hrim-main"><style id="hrim-mobile-logo-critical">@media(max-width:760px){html body .hrim-app-shell .hrim-topbar img.hrim-property-view-logo,html body .hrim-app-shell .hrim-topbar img.hrim-property-view-logo-right{width:70px!important;max-width:70px!important;height:28px!important;max-height:28px!important;object-fit:contain!important;object-position:right center!important;flex:0 0 70px!important;margin-left:auto!important;margin-right:0!important}.hrim-app-shell .hrim-topbar{gap:6px!important}.hrim-app-shell .hrim-topbar .hrim-topbar-title-wrap{min-width:0!important;flex:1 1 auto!important}.hrim-app-shell .hrim-topbar .hrim-topbar-title-wrap h1{font-size:15px!important;line-height:1.1!important}}</style><header class="hrim-topbar"><button class="hrim-menu-toggle" type="button" aria-label="Menu">☰</button><div class="hrim-topbar-left"><a class="hrim-sidebar-collapse-toggle hrim-topbar-sidebar-toggle" data-no-spinner="1" href="<?php echo esc_url($sidebar_toggle_url); ?>" aria-expanded="<?php echo $sidebar_hidden?'false':'true'; ?>" title="<?php echo $sidebar_hidden?'Show Menu':'Hide Menu'; ?>" aria-label="<?php echo $sidebar_hidden?'Show Menu':'Hide Menu'; ?>"><span class="dashicons <?php echo $sidebar_hidden?'dashicons-arrow-right-alt2':'dashicons-arrow-left-alt2'; ?>" aria-hidden="true"></span></a><div class="hrim-topbar-title-wrap"><h1><?php echo esc_html($title); ?></h1></div></div><?php if($property_logo_url): ?><img class="hrim-property-view-logo hrim-property-view-logo-right" style="margin-left:auto!important;margin-right:0!important;" src="<?php echo esc_url($property_logo_url); ?>" alt="Property Logo"><?php endif; ?></header><section class="hrim-content hrim-view-<?php echo esc_attr($active); ?>"><?php if(!empty($_GET['hrim_saved'])): ?><div class="hrim-alert success"><?php echo esc_html(wp_unslash($_GET['hrim_message'] ?? 'Saved successfully.')); ?></div><?php endif; ?><?php if(!empty($_GET['hrim_error'])): ?><div class="hrim-alert error"><?php echo esc_html(wp_unslash($_GET['hrim_error'])); ?></div><?php endif; ?><?php echo $content; ?></section></main>
+          <main class="hrim-main"><style id="hrim-mobile-logo-critical">@media(max-width:760px){html body .hrim-app-shell .hrim-topbar img.hrim-property-view-logo,html body .hrim-app-shell .hrim-topbar img.hrim-property-view-logo-right{width:70px!important;max-width:70px!important;height:28px!important;max-height:28px!important;object-fit:contain!important;object-position:right center!important;flex:0 0 70px!important;margin-left:auto!important;margin-right:0!important}.hrim-app-shell .hrim-topbar{gap:6px!important}.hrim-app-shell .hrim-topbar .hrim-topbar-title-wrap{min-width:0!important;flex:1 1 auto!important}.hrim-app-shell .hrim-topbar .hrim-topbar-title-wrap h1{font-size:15px!important;line-height:1.1!important}}</style><header class="hrim-topbar"><button class="hrim-menu-toggle" type="button" aria-label="Menu">☰</button><div class="hrim-topbar-left"><a class="hrim-sidebar-collapse-toggle hrim-topbar-sidebar-toggle" data-no-spinner="1" href="<?php echo esc_url($sidebar_toggle_url); ?>" aria-expanded="<?php echo $sidebar_hidden?'false':'true'; ?>" title="<?php echo $sidebar_hidden?'Show Menu':'Hide Menu'; ?>" aria-label="<?php echo $sidebar_hidden?'Show Menu':'Hide Menu'; ?>"><span class="dashicons <?php echo $sidebar_hidden?'dashicons-arrow-right-alt2':'dashicons-arrow-left-alt2'; ?>" aria-hidden="true"></span></a><div class="hrim-topbar-title-wrap"><h1><?php echo esc_html($title); ?></h1></div></div><?php if($property_logo_url): ?><img class="hrim-property-view-logo hrim-property-view-logo-right" style="margin-left:auto!important;margin-right:0!important;" src="<?php echo esc_url($property_logo_url); ?>" alt="Property Logo"><?php endif; ?></header><section id="hrimMainContent" class="hrim-content hrim-view-<?php echo esc_attr($active); ?>"><?php if(!empty($_GET['hrim_saved'])): ?><div class="hrim-alert success"><?php echo esc_html(wp_unslash($_GET['hrim_message'] ?? 'Saved successfully.')); ?></div><?php endif; ?><?php if(!empty($_GET['hrim_error'])): ?><div class="hrim-alert error"><?php echo esc_html(wp_unslash($_GET['hrim_error'])); ?></div><?php endif; ?><?php echo $content; ?></section></main>
         </div><?php return ob_get_clean();
     }
 
@@ -3393,7 +3420,7 @@ html body .hrim-app-shell .hrim-content table.hrim-asset-types-table td{padding:
         ob_start(); ?>
         <div class="hrim-panel hrim-no-print"><form class="hrim-filter" method="get"><label>From Date<input type="date" name="from" value="<?php echo esc_attr($from); ?>"></label><label>To Date<input type="date" name="to" value="<?php echo esc_attr($to); ?>"></label><?php echo $this->issue_filter_selects($issue_filters); ?><label>Search<input type="search" class="hrim-table-search" placeholder=""></label><a class="hrim-secondary hrim-clear-filter" href="<?php echo esc_url($this->page_url('hotel-inspection-pending-supervision')); ?>">Clear</a><?php echo $this->excel_button('pending-supervision'); ?></form></div>
         <div class="hrim-panel hrim-issue-results-panel"><div class="hrim-panel-head hrim-results-panel-head hrim-issue-results-head"><div><small><?php echo count($rows); ?> issues</small></div></div>
-        <div class="hrim-table-wrap"><table class="hrim-table hrim-exportable hrim-supervision-table hrim-mobile-card-table"><thead><tr><th>Floor</th><th>Asset</th><th>Checkpoint</th><th class="hrim-col-issue">Issue</th><th>Update Date</th><th>Update Remarks</th><th>Photo</th><th>Update Photo</th><th class="hrim-no-export">Actions</th></tr></thead><tbody>
+        <div class="hrim-table-wrap"><table class="hrim-table hrim-exportable hrim-supervision-table hrim-mobile-card-table hrim-supervision-sized"><colgroup><?php foreach([8,7,14,24,10,13,6,8,10] as $width): ?><col class="hrim-supervision-width-<?php echo esc_attr($width); ?>"><?php endforeach; ?></colgroup><thead><tr><th>Floor</th><th>Asset</th><th>Checkpoint</th><th class="hrim-col-issue">Issue</th><th>Update Date</th><th>Update Remarks</th><th>Photo</th><th>Update Photo</th><th class="hrim-no-export">Actions</th></tr></thead><tbody>
         <?php if(!$rows): ?><tr><td colspan="9" class="hrim-empty">No issues pending supervision.</td></tr><?php endif; ?>
         <?php foreach($rows as $r):
             $original_docs=$this->original_issue_documents($r);
