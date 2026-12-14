@@ -27,6 +27,7 @@ class HRIM_Core {
         foreach (['save_periodic_task','delete_periodic_task','delete_periodic_instance','delete_schedule_task_instance','delete_periodic_update_log','save_periodic_task_answers','save_hotel','delete_hotel','save_floor','delete_floor','save_asset_type','delete_asset_type','save_room_category','delete_room_category','save_room','delete_room','save_department','delete_department','save_section','delete_section','save_question','delete_question','submit_inspection','delete_inspection','delete_in_progress','save_issue','assign_issue','progress_issue','update_issue','save_issue_supervision','delete_issue','save_user','update_user_status','delete_user','save_profile','save_settings','save_meta_settings','save_notification_settings','test_whatsapp','test_telegram','run_notifications_now','regenerate_pages','install_dummy_data','install_checklist_library','clear_dummy_data','repair_application','clear_audit_log','refresh_storage_usage','create_occupancy_check','save_occupancy_office_count','delete_occupancy_check','download_master_template','upload_master_template'] as $a)
             add_action('admin_post_hrim_'.$a,[$this,$a]);
         add_action('wp_ajax_hrim_get_rooms',[$this,'ajax_get_rooms']);
+        add_action('wp_ajax_hrim_create_checkpoint_master',[$this,'ajax_create_checkpoint_master']);
         add_action('wp_ajax_hrim_get_questions',[$this,'ajax_get_questions']);
         add_action('wp_ajax_hrim_get_room_checklist',[$this,'ajax_get_room_checklist']);
         add_action('wp_ajax_hrim_upload_image',[$this,'ajax_upload_image']);
@@ -53,6 +54,58 @@ class HRIM_Core {
         $accent = sanitize_hex_color(get_option('hrim_accent','#2563eb')) ?: '#2563eb';
         wp_add_inline_style('hrim-front', ':root{--hrim-accent:'.$accent.';}');
         wp_enqueue_script('hrim-front',HRIM_URL.'assets/js/front.js',['jquery'],HRIM_VERSION,false);
+        wp_add_inline_script('hrim-front', <<<'JS'
+
+(function($){
+  $(document).on('click','.hrim-checkpoint-master-add',function(){
+    var form=$(this).closest('.hrim-checkpoint-master-form'), editor=form.find('.hrim-checkpoint-master-editor');
+    if(editor.data('busy'))return;
+    var kind=$(this).attr('data-master-kind');
+    form.find('.hrim-checkpoint-master-add').attr('aria-expanded','false');
+    $(this).attr('aria-expanded','true');
+    editor.data('kind',kind).show();
+    editor.find('.hrim-checkpoint-master-title').text(kind==='section'?'Add Section':'Add Department');
+    editor.find('.hrim-checkpoint-master-name-label > span').text(kind==='section'?'Section Name':'Department Name');
+    editor.find('.hrim-checkpoint-master-head-wrap').toggle(kind==='department');
+    editor.find('.hrim-checkpoint-master-head').val('').trigger('change');
+    editor.find('.hrim-checkpoint-master-error').text('');
+    editor.find('.hrim-checkpoint-master-name').val('').trigger('focus');
+  });
+  function closeEditor(form){
+    form.find('.hrim-checkpoint-master-editor').hide();
+    form.find('.hrim-checkpoint-master-add').attr('aria-expanded','false');
+  }
+  $(document).on('click','.hrim-checkpoint-master-cancel',function(){
+    var form=$(this).closest('.hrim-checkpoint-master-form');
+    if(!form.find('.hrim-checkpoint-master-editor').data('busy'))closeEditor(form);
+  });
+  $(document).on('click','.hrim-checkpoint-master-save',function(){
+    var button=$(this),form=button.closest('.hrim-checkpoint-master-form'),editor=button.closest('.hrim-checkpoint-master-editor');
+    if(editor.data('busy'))return;
+    var kind=editor.data('kind'),name=editor.find('.hrim-checkpoint-master-name').val().trim(),head=editor.find('.hrim-checkpoint-master-head').val();
+    var error=editor.find('.hrim-checkpoint-master-error');
+    error.text('');
+    if(!name){error.text('Please enter a name.');return;}
+    if(kind==='department'&&!head){error.text('Please select a Department Head.');return;}
+    var controls=form.find('.hrim-checkpoint-master-add,.hrim-checkpoint-master-save,.hrim-checkpoint-master-cancel,.hrim-form-actions button');
+    editor.data('busy',true);controls.prop('disabled',true);
+    $.ajax({
+      url:form.attr('data-master-url'),method:'POST',dataType:'json',global:false,
+      data:{action:'hrim_create_checkpoint_master',nonce:form.attr('data-master-nonce'),kind:kind,name:name,head_id:head}
+    }).done(function(result){
+      if(!result.success){error.text(result.data&&result.data.message||'Could not save.');return;}
+      var select=form.find(kind==='section'?'select[name="section_id"]':'select[name="department_id"]');
+      select.append(new Option(result.data.name,String(result.data.id),true,true)).val(String(result.data.id)).trigger('change');
+      closeEditor(form);
+    }).fail(function(xhr){
+      var response=xhr.responseJSON;
+      error.text(response&&response.data&&response.data.message||'Could not save. Please try again.');
+    }).always(function(){editor.data('busy',false);controls.prop('disabled',false);});
+  });
+})(jQuery);
+
+JS
+        );
         // v3.18.01: build Search / Excel / Filter controls while HTML is still parsing,
         // instead of waiting for jQuery DOM-ready. This prevents the toolbar appearing
         // seconds after the table on slower connections/devices.
@@ -1066,6 +1119,38 @@ JS;
         return $this->room_scores_shortcode();
     }
 
+    public function ajax_create_checkpoint_master(){
+        if(!$this->can_manage()) wp_send_json_error(['message'=>'Permission denied.'],403);
+        check_ajax_referer('hrim_create_checkpoint_master','nonce');
+        global $wpdb;
+        $kind=sanitize_key($_POST['kind']??'');
+        if(!in_array($kind,['section','department'],true)) wp_send_json_error(['message'=>'Invalid type.'],400);
+        $name=trim(sanitize_text_field(wp_unslash($_POST['name']??'')));
+        if($name==='' || strlen($name)>190) wp_send_json_error(['message'=>'Enter a valid name.'],400);
+        $table=$wpdb->prefix.($kind==='section'?'hrim_sections':'hrim_departments');
+        if($wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE LOWER(TRIM(name))=LOWER(TRIM(%s)) LIMIT 1",$name))) wp_send_json_error(['message'=>'This name already exists.'],409);
+        $data=['name'=>$name,'sort_order'=>0,'status'=>'active'];
+        if($kind==='department'){
+            $head=absint($_POST['head_id']??0);
+            $user=$head?get_userdata($head):false;
+            if(!$user || !array_intersect((array)$user->roles,['hrim_owner','hrim_manager','hrim_supervisor','hrim_worker','hrim_inspector','hrim_housekeeping'])) wp_send_json_error(['message'=>'Select a valid Department Head.'],400);
+            $data['department_head_user_id']=$head;
+            $data['notify_head_enabled']=1;
+        }
+        $wpdb->query('START TRANSACTION');
+        if($wpdb->insert($table,$data)===false){
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message'=>'Could not create the record. Please check the name and try again.'],500);
+        }
+        $id=(int)$wpdb->insert_id;
+        if($kind==='department' && $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$wpdb->prefix}hrim_user_departments (user_id,department_id) VALUES (%d,%d)",$head,$id))===false){
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message'=>'Could not link the Department Head.'],500);
+        }
+        $wpdb->query('COMMIT');
+        wp_send_json_success(['id'=>$id,'name'=>$name]);
+    }
+
     public function sectionwise_checklist_shortcode(){
         if(!$this->can_manage()) return $this->shell('Access Denied','<div class="hrim-alert error">You do not have permission.</div>','sectionwise');
         global $wpdb; $p=$wpdb->prefix;
@@ -1080,7 +1165,7 @@ JS;
         ob_start(); ?>
         <div class="hrim-panel hrim-master-panel hrim-sectionwise-panel"><div class="hrim-panel-head hrim-master-panel-head"><div class="hrim-toolbar hrim-master-toolbar"><input class="hrim-table-search" placeholder=""><?php echo $this->excel_button('sectionwise-checklist'); ?><a class="hrim-primary" href="<?php echo esc_url(add_query_arg('add_checkpoint','1',$this->page_url('hotel-inspection-sectionwise-checklist'))); ?>"><span class="dashicons dashicons-plus-alt2"></span> Add Checkpoint</a></div></div><div class="hrim-table-wrap"><table class="hrim-table hrim-exportable hrim-sectionwise-table"><thead><tr><th class="hrim-col-checkpoint">Checkpoint</th><th class="hrim-col-department">Department</th><th class="hrim-sectionwise-status">Status</th><th class="hrim-no-export hrim-sectionwise-action">Action</th></tr></thead><tbody>
         <?php foreach($sections as $section): $items=$grouped[$section->id]??[]; ?><tr class="hrim-section-heading-row" data-section-name="<?php echo esc_attr(strtolower($section->name)); ?>"><td colspan="3"><div class="hrim-section-heading-main"><span class="hrim-section-heading-name"><?php echo esc_html($section->name); ?></span><span class="hrim-section-heading-count"><?php echo esc_html(count($items)); ?></span></div></td><td class="hrim-section-heading-action hrim-no-export"><a class="hrim-section-add-checkpoint" href="<?php echo esc_url(add_query_arg(['add_checkpoint'=>'1','section_id'=>(int)$section->id],$this->page_url('hotel-inspection-sectionwise-checklist'))); ?>" aria-label="Add checkpoint to <?php echo esc_attr($section->name); ?>" title="Add checkpoint"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span></a></td></tr><?php if(!$items): ?><tr class="hrim-section-checkpoint-row" data-section-id="<?php echo esc_attr($section->id); ?>"><td class="hrim-muted">No checkpoints</td><td>—</td><td>—</td><td>—</td></tr><?php else: foreach($items as $q): ?><tr class="hrim-section-checkpoint-row" data-section-id="<?php echo esc_attr($section->id); ?>"><td class="hrim-col-checkpoint"><?php echo esc_html($q->question); ?></td><td class="hrim-col-department"><?php echo esc_html($q->department_name ?: '—'); ?></td><td class="hrim-sectionwise-status"><span class="hrim-badge success">Active</span></td><td class="hrim-no-export hrim-sectionwise-action"><?php echo $this->action_buttons('question',$q->id,'hotel-inspection-sectionwise-checklist','edit_checkpoint'); ?></td></tr><?php endforeach; endif; endforeach; ?><?php if(!$sections): ?><tr><td colspan="4" class="hrim-empty">No checklist sections found.</td></tr><?php endif; ?></tbody></table></div></div>
-        <?php if($show_form): ?><div class="hrim-modal open"><div class="hrim-modal-card"><a class="hrim-modal-close" href="<?php echo esc_url($this->page_url('hotel-inspection-sectionwise-checklist')); ?>">×</a><h2><?php echo $edit?'Edit Checkpoint':'Add Checkpoint'; ?></h2><form class="hrim-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="hrim_save_question"><input type="hidden" name="id" value="<?php echo esc_attr($edit_id); ?>"><input type="hidden" name="redirect_slug" value="hotel-inspection-sectionwise-checklist"><?php wp_nonce_field('hrim_save_question'); ?><label>Section<select name="section_id" required><option value="">Select Section</option><?php foreach($sections as $section): ?><option value="<?php echo esc_attr($section->id); ?>" <?php selected($edit->section_id??$default_section_id,$section->id); ?>><?php echo esc_html($section->name); ?></option><?php endforeach; ?></select></label><label>Department<select name="department_id" required><option value="">Select Department</option><?php foreach($departments as $department): ?><option value="<?php echo esc_attr($department->id); ?>" <?php selected($edit->department_id??0,$department->id); ?>><?php echo esc_html($department->name); ?></option><?php endforeach; ?></select></label><label>Checkpoint<textarea name="question" required><?php echo esc_textarea($edit->question??''); ?></textarea></label><input type="hidden" name="sort_order" value="<?php echo esc_attr($edit->sort_order??0); ?>"><input type="hidden" name="required_flag" value="1"><input type="hidden" name="question_type" value="yes_no"><div class="hrim-form-actions"><button class="hrim-primary"><?php echo $edit?'Update':'Save'; ?></button></div></form></div></div><?php endif; ?>
+        <?php if($show_form): ?><div class="hrim-modal open"><div class="hrim-modal-card"><a class="hrim-modal-close" href="<?php echo esc_url($this->page_url('hotel-inspection-sectionwise-checklist')); ?>">×</a><h2><?php echo $edit?'Edit Checkpoint':'Add Checkpoint'; ?></h2><form class="hrim-form hrim-checkpoint-master-form" data-master-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-master-nonce="<?php echo esc_attr(wp_create_nonce('hrim_create_checkpoint_master')); ?>" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="hrim_save_question"><input type="hidden" name="id" value="<?php echo esc_attr($edit_id); ?>"><input type="hidden" name="redirect_slug" value="hotel-inspection-sectionwise-checklist"><?php wp_nonce_field('hrim_save_question'); ?><div style="display:flex;align-items:flex-end;gap:8px;"><label style="flex:1;min-width:0;">Section<select name="section_id" required><option value="">Select Section</option><?php foreach($sections as $section): ?><option value="<?php echo esc_attr($section->id); ?>" <?php selected($edit->section_id??$default_section_id,$section->id); ?>><?php echo esc_html($section->name); ?></option><?php endforeach; ?></select></label><button class="hrim-primary hrim-checkpoint-master-add" type="button" data-master-kind="section" title="Add Section" aria-label="Add Section" aria-expanded="false"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span></button></div><div style="display:flex;align-items:flex-end;gap:8px;"><label style="flex:1;min-width:0;">Department<select name="department_id" required><option value="">Select Department</option><?php foreach($departments as $department): ?><option value="<?php echo esc_attr($department->id); ?>" <?php selected($edit->department_id??0,$department->id); ?>><?php echo esc_html($department->name); ?></option><?php endforeach; ?></select></label><button class="hrim-primary hrim-checkpoint-master-add" type="button" data-master-kind="department" title="Add Department" aria-label="Add Department" aria-expanded="false"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span></button></div><div class="hrim-checkpoint-master-editor" style="display:none;border:1px solid var(--hrim-border,#d1d5db);border-radius:8px;padding:12px;"><strong class="hrim-checkpoint-master-title"></strong><label class="hrim-checkpoint-master-name-label"><span>Name</span><input type="text" class="hrim-checkpoint-master-name" maxlength="190"></label><div class="hrim-checkpoint-master-head-wrap" style="display:none;"><label>Department Head<select class="hrim-checkpoint-master-head"><option value="">Select Department Head</option><?php foreach(get_users(['role__in'=>['hrim_owner','hrim_manager','hrim_supervisor','hrim_worker','hrim_inspector','hrim_housekeeping'],'orderby'=>'display_name','number'=>-1]) as $head): ?><option value="<?php echo esc_attr($head->ID); ?>"><?php echo esc_html($head->display_name); ?></option><?php endforeach; ?></select></label></div><div class="hrim-checkpoint-master-error" role="alert" style="color:#b91c1c;"></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="hrim-secondary hrim-checkpoint-master-cancel">Cancel</button><button type="button" class="hrim-primary hrim-checkpoint-master-save">Save</button></div></div><label>Checkpoint<textarea name="question" required><?php echo esc_textarea($edit->question??''); ?></textarea></label><input type="hidden" name="sort_order" value="<?php echo esc_attr($edit->sort_order??0); ?>"><input type="hidden" name="required_flag" value="1"><input type="hidden" name="question_type" value="yes_no"><div class="hrim-form-actions"><button class="hrim-primary"><?php echo $edit?'Update':'Save'; ?></button></div></form></div></div><?php endif; ?>
         <?php return $this->shell('Sectionwise Checklists',ob_get_clean(),'sectionwise');
     }
 
