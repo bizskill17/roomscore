@@ -3862,10 +3862,9 @@ html body .hrim-app-shell .hrim-content table.hrim-asset-types-table .hrim-inlin
         if(!$this->can_manage()) return $this->shell('Access Denied','<div class="hrim-alert error">You do not have permission.</div>','settings');
         global $wpdb;
         $property=$this->single_active_property();
-        $library_installed=get_option('hrim_checklist_library_version','')==='2.1';
         ob_start(); ?>
         <div class="hrim-settings-grid">
-          <div class="hrim-panel"><div class="hrim-panel-head"><div><h2>General</h2></div></div>
+          <div class="hrim-panel hrim-settings-wide"><div class="hrim-panel-head"><div><h2>General</h2></div></div>
             <form id="hrimGeneralSettingsForm" class="hrim-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-no-spinner><input type="hidden" name="action" value="hrim_save_settings"><?php wp_nonce_field('hrim_save_settings'); ?>
               <label>Property Name <span class="hrim-required-mark">*</span><input type="text" name="property_name" required value="<?php echo esc_attr($property->name??''); ?>" placeholder="Enter property name"></label>
               <?php $property_logo_id=absint(get_option('hrim_property_logo_id',0)); $property_logo_url=$property_logo_id?wp_get_attachment_image_url($property_logo_id,'medium'):''; ?>
@@ -3877,11 +3876,6 @@ html body .hrim-app-shell .hrim-content table.hrim-asset-types-table .hrim-inlin
               </div>
               <button id="hrimSaveSettingsButton" class="hrim-primary" type="submit" disabled>Save Settings</button>
             </form>
-          </div>
-          <div class="hrim-panel"><div class="hrim-panel-head"><div><h2>Application</h2></div></div>
-            <div class="hrim-setting-actions">
-              <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-no-spinner <?php if(!$library_installed): ?>onsubmit="return confirm('Install the detailed hotel section and checkpoint library?');"<?php endif; ?>><input type="hidden" name="action" value="hrim_install_checklist_library"><?php wp_nonce_field('hrim_install_checklist_library'); ?><div><span class="hrim-settings-action-title">Install Checklist Library</span></div><button class="hrim-primary" type="submit" <?php disabled($library_installed,true); ?>><?php echo $library_installed?'Installed':'Install Library'; ?></button></form>
-            </div>
           </div>
         </div>
         <script>
