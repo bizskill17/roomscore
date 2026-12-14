@@ -3641,6 +3641,9 @@ html body .hrim-app-shell .hrim-content table.hrim-asset-types-table .hrim-inlin
         return $dest;
     }
     private function dispatch_department_message($department,$type,$message,$event_base,$rule=[],$template_parameters=[],$image_url=''){
+        if($this->message_auto_sender_settings()['enabled']){
+            return $this->dispatch_group_notification($type,$message,$event_base,true,false);
+        }
         $sent=0; foreach($this->department_destinations($department,$rule) as $dest){
             $event=$event_base.':'.$dest['channel']; if($this->notification_already_sent($event,(int)($rule['interval_minutes']??0))) continue;
             if($dest['channel']==='telegram'){
@@ -3662,15 +3665,17 @@ html body .hrim-app-shell .hrim-content table.hrim-asset-types-table .hrim-inlin
     }
     private function dispatch_group_notification($type,$message,$event_key,$send_mas=true,$send_telegram=true){
         $sent=0;
-        if($send_mas){
-            $mas=$this->message_auto_sender_settings();
-            if($mas['enabled'] && $mas['group_id']!==''){
+        $mas=$this->message_auto_sender_settings();
+        // When enabled, Message Auto Sender is the exclusive automatic notification channel.
+        if($mas['enabled']){
+            if($send_mas && $mas['group_id']!==''){
                 $key=$event_key.':message_auto_sender';
                 if(!$this->notification_already_sent($key,0)){
                     $result=$this->send_message_auto_sender($message);
                     if($this->log_notification($key,$type,0,'message_auto_sender',$mas['group_id'],$message,$result)) $sent++;
                 }
             }
+            return $sent;
         }
         if($send_telegram){
             $tg=$this->telegram_settings();
