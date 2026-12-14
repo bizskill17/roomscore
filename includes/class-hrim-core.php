@@ -501,12 +501,14 @@ JS;
                 'items'=>['floors','asset_types','categories','rooms','departments','users'],
             ];
         }
-        // Keep Periodic Tasks directly below the Masters section in the sidebar.
-        $nav_groups['periodic_group']=[
-            'label'=>'Periodic Task',
-            'icon'=>'dashicons-calendar-alt',
-            'items'=>['add_periodic_task','periodic_tasks','periodic_update_log','schedule_tasks_in_progress'],
-        ];
+        // Keep Periodic Tasks directly below Masters when enabled in Settings.
+        if(get_option('hrim_show_periodic_tasks','1')==='1'){
+            $nav_groups['periodic_group']=[
+                'label'=>'Periodic Task',
+                'icon'=>'dashicons-calendar-alt',
+                'items'=>['add_periodic_task','periodic_tasks','periodic_update_log','schedule_tasks_in_progress'],
+            ];
+        }
         if($this->can_manage()){
             $nav_groups['section_group']=[
                 'label'=>'Sections',
@@ -3873,6 +3875,7 @@ html body .hrim-app-shell .hrim-content table.hrim-asset-types-table .hrim-inlin
               <label>Accent Colour<input type="color" name="accent" value="<?php echo esc_attr(get_option('hrim_accent','#2563eb')); ?>"></label>
               <div class="hrim-settings-checkboxes">
                 <label class="hrim-checkbox-row"><input type="checkbox" name="show_room_score" value="1" <?php checked(get_option('hrim_show_room_score','1'),'1'); ?>><span>Show Room Score View</span></label>
+                <label class="hrim-checkbox-row"><input type="checkbox" name="show_periodic_tasks" value="1" <?php checked(get_option('hrim_show_periodic_tasks','1'),'1'); ?>><span>Show Periodic Task Section</span></label>
               </div>
               <button id="hrimSaveSettingsButton" class="hrim-primary" type="submit" disabled>Save Settings</button>
             </form>
@@ -5086,6 +5089,7 @@ Assets:
         }
         update_option('hrim_accent',sanitize_hex_color($_POST['accent']??'')?:'#2563eb');
         update_option('hrim_show_room_score',isset($_POST['show_room_score'])?'1':'0');
+        update_option('hrim_show_periodic_tasks',isset($_POST['show_periodic_tasks'])?'1':'0');
         if(!empty($_FILES['property_logo']['name'])){
             $allowed=['image/jpeg','image/png','image/webp','image/gif'];
             $file_type=wp_check_filetype_and_ext($_FILES['property_logo']['tmp_name'],$_FILES['property_logo']['name']);
